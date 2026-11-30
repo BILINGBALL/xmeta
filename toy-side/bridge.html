@@ -477,9 +477,14 @@ function renderProfileStep() {
   const img = $('pfAvatar')
   if (p.avatar) { img.src = p.avatar; img.hidden = false } else { img.hidden = true }
 
-  // 预填的是**这个用户以前自己提交过**的值，不是平台资料
-  $('inNickname').value = savedProfile.nickname || ''
-  $('inAvatar').value = isDefaultAvatar(savedProfile.avatar) ? '' : (savedProfile.avatar || '')
+  // 默认填好：以前提交过的优先；没提交过就用刚拿到的这份平台资料。
+  // 默认头像（noface）不填，免得一长串默认地址塞给用户。
+  const savedNick = savedProfile.nickname || ''
+  const savedAvatar = isDefaultAvatar(savedProfile.avatar) ? '' : (savedProfile.avatar || '')
+  const platformNick = p.nickname || ''
+  const platformAvatar = isDefaultAvatar(p.avatar) ? '' : (p.avatar || '')
+  $('inNickname').value = savedNick || platformNick
+  $('inAvatar').value = savedAvatar || platformAvatar
   hideInline('profileErr')
 }
 
