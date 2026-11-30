@@ -38,6 +38,28 @@ async function verifiedClient(cid: string) {
   return { client, toy };
 }
 
+/**
+ * 来源校验。
+ *
+ * 有来源就必须对上；**没有来源就放行**，只记一条日志。
+ *
+ * 为什么放行：App 内 `toy.navigate` 偶尔不会把 `from_spmid` 拼到地址上（实测有
+ * 玩家遇到），这时整页拒绝会让用户完全用不了。这道检查本来就是防「顺手抄包体」
+ * 的加固，不是权限边界 —— client_id 抄走了，回跳目标和凭证也仍然是原 toy 的。
+ * 缺来源时退化成「只认 cid」。
+ */
+function checkSource(
+  req: FastifyRequest,
+  fromToyId: string | null | undefined,
+  toyId: string,
+): void {
+  if (!fromToyId) {
+    req.log.warn({ toyId }, '授权请求没有来源 toy_id，跳过来源校验');
+    return;
+  }
+  if (fromToyId !== toyId) throw Errors.sourceToyMismatch();
+}
+
 export async function bridgeRoutes(app: FastifyInstance): Promise<void> {
   /** 过桥页加载时用：确认这个 client_id 有效，拿到要展示的 toy 信息 */
   app.get('/api/bridge/context', async (req: FastifyRequest) => {
@@ -80,7 +102,7 @@ export async function bridgeRoutes(app: FastifyInstance): Promise<void> {
 
     const body = parse(bridgeProfileSchema, req.body);
     const { toy } = await verifiedClient(body.cid);
-    if (body.fromToyId !== toy.toy_id) throw Errors.sourceToyMismatch();
+    checkSource(req, body.fromToyId, toy.toy_id);
 
     const saved = await getDisplayProfile(body.toyOpenId);
     return {
@@ -98,16 +120,8 @@ export async function bridgeRoutes(app: FastifyInstance): Promise<void> {
 
     const { client, toy } = await verifiedClient(body.cid);
 
-    // 来源必须是这枚 client_id 自己的 toy。
-    //
-    // client_id 本来就不保密（它会出现在跳转链接里），所以抄走别人包体的人
-    // 照样能把流程跑起来。他唯一改不了的是：平台在跳转时会在地址上盖章
-    // 「这一跳来自哪个 toy」—— App 内是原生的 from_spmid，Web 端是 SDK 用
-    // 当前玩具 id 拼的 spm_id_from。授权页把那个 id 原样报上来，这里一比就知道
-    // 「他在替谁要凭证」和「他自己是谁」对不上。
-    //
-    // 抄的人连原 toy 的 id 都不知道（更别说伪造），所以这道能把他挡在门外。
-    if (body.fromToyId !== toy.toy_id) throw Errors.sourceToyMismatch();
+    // 来源必须是这枚 client_id 自己的 toy（拿不到来源时放行，见 checkSource）。
+    checkSource(req, body.fromToyId, toy.toy_id);
 
     // 昵称/头像不传就是 undefined —— upsertUser 按「不改」处理。
     // 传 null 才是明确清空。三种语义见 src/http.ts 的 profileFields。

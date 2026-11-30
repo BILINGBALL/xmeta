@@ -364,7 +364,7 @@ XMETA.onSession(s => console.log('uid =', s.uid, 'jwt =', s.jwt))
 | 字段 | 说明 |
 |---|---|
 | `cid` | 要授权的 client_id，最长 128 |
-| `fromToyId` | **必填**。这一跳来自哪个 toy_id —— 授权页从地址上读出来的（App 端是原生拼的 `from_spmid`，Web 端是 SDK 拼的 `spm_id_from`）。服务端拿它和 cid 反查出来的 toy 比，对不上直接 `403` |
+| `fromToyId` | 可选。这一跳来自哪个 toy_id —— 授权页从地址上读出来的（App 端是原生拼的 `from_spmid`，Web 端是 SDK 拼的 `spm_id_from`）。**传了就必须和 cid 反查出来的 toy 一致**，否则 `403 source_toy_mismatch`；**不传则跳过这道校验**（App 内偶尔不拼来源，见 README 的坑 #9） |
 | `ttl` | 可选，用户选的授权时长（小时），只接受 `3` / `6` / `12` / `24`。不传按 `6` |
 | `nickname` | 用户自己填的昵称，可选。三态：**不传 = 不改**、`null` / 空串 = 清空、有值 = 设置。≤ 32 个字，不许控制字符和 `<>` |
 | `avatar` | 用户自己填的头像地址。**不传 = 不改**；传了空值、或者不是 B站 图床的地址（`*.hdslb.com` / `*.bilibili.com`），都落成默认头像 `https://p0.hdslb.com/bfs/face/member/noface.jpg`；`http://` 和 `//` 会统一升成 `https://` |

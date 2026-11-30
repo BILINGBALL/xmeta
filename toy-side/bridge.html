@@ -421,18 +421,15 @@ async function boot() {
   // （/api/bridge/authorize 的 fromToyId，那边也必填）——所以两个都取不到时
   // 就没得玩了，直接挡在这儿。
   srcToyId = sourceToyId()
-  if (!srcToyId) {
-    fail('这一页不能直接打开。',
-      '请从 toy 里点「开启联机」，由它跳转过来 —— 地址上要带上「你是从哪个 toy 来的」这一跳的来源。')
-    return
-  }
 
-  // 来源对不上 cid 的 toy，说明有人把别人的包体整个抄走了（里面带着那枚本来就
-  // 不保密的 client_id）。服务端在签发那一步也会再挡一次，这里先拦是为了让用户
-  // 早一点看到人话，而不是填完时长才被拒。
+  // 拿不到来源就跳过校验：App 内 toy.navigate 偶尔不拼 from_spmid，整页拒绝会让
+  // 玩家完全用不了。服务端也是「有就校验、没有就放行」，这里不必再挡。
   //
+  // 有来源但对不上 cid 的 toy，说明有人把别人的包体整个抄走了（里面带着那枚本来
+  // 就不保密的 client_id）。服务端在签发那一步也会再挡一次，这里先拦是为了让用户
+  // 早一点看到人话，而不是填完时长才被拒。
   // 注意别把原 toy 的 id 写进提示里 —— 那等于告诉抄的人该伪造什么。
-  if (srcToyId !== String(ctx.toyId)) {
+  if (srcToyId && srcToyId !== String(ctx.toyId)) {
     fail('这个 toy 用的不是它自己的 client_id，授权被拒了。' +
       '如果你是作者，去中心 toy 的「认领 toy」页认领自己的 toy；如果你是玩家，请联系该 toy 的作者。')
     showClaimHint()
@@ -507,7 +504,7 @@ $('btnContinue').addEventListener('click', async () => {
     try {
       const saved = await post('/api/bridge/profile', {
         cid: CID,
-        fromToyId: srcToyId,
+        fromToyId: srcToyId || undefined,
         toyOpenId: platformProfile.toyOpenId
       })
       savedProfile = { nickname: saved.nickname || null, avatar: saved.avatar || null }
@@ -564,8 +561,9 @@ $('btnAllow').addEventListener('click', async () => {
     // 预填失败时，空值要「省略字段」而不是传 null —— 后者会把已保存的资料清掉
     pendingReturn = await post('/api/bridge/authorize', {
       cid: CID,
-      // 服务端拿它和 cid 反查出来的 toy 比 —— 抄来的 client_id 会在这儿被拒
-      fromToyId: srcToyId,
+      // 服务端拿它和 cid 反查出来的 toy 比 —— 抄来的 client_id 会在这儿被拒。
+      // 拿不到来源（App 内偶发）就省略，服务端按「只认 cid」处理。
+      fromToyId: srcToyId || undefined,
       ttl: selectedTtl(),
       toyOpenId: platformProfile.toyOpenId,
       nickname: nickname || (lookupOk ? null : undefined),

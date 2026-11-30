@@ -447,6 +447,33 @@ test('认领：不再接收昵称/头像', async () => {
     '认领不写平台头像，落默认图');
 });
 
+test('过桥：拿不到来源 toy_id 时放行（App 内偶发不拼 from_spmid）', async () => {
+  const openid = `nosrc_${RUN}_openid`;
+  const ip = '10.9.0.7';
+
+  const auth = await postFrom(ip, '/api/bridge/authorize', {
+    cid: clientId,
+    toyOpenId: openid,
+  });
+  assert.equal(auth.status, 200, '没有来源应该放行');
+  assert.ok(auth.json.code);
+
+  const saved = await postFrom(ip, '/api/bridge/profile', {
+    cid: clientId,
+    toyOpenId: openid,
+  });
+  assert.equal(saved.status, 200, '预填接口同样放行');
+
+  // 有来源但对不上，照样拒
+  const bad = await postFrom(ip, '/api/bridge/authorize', {
+    cid: clientId,
+    fromToyId: '1',
+    toyOpenId: openid,
+  });
+  assert.equal(bad.status, 403);
+  assert.equal(bad.json.error.code, 'source_toy_mismatch');
+});
+
 test('换 JWT：签名与 claims 都正确', async () => {
 
   const { json: auth } = await post('/api/bridge/authorize', {
@@ -650,13 +677,14 @@ test('来源 toy 和 client_id 对不上：拒签，且不透露原 toy 的 id',
   assert.ok(!String(json.error.message).includes(TOY_ID), '不该透露原 toy 的 id');
 });
 
-test('fromToyId 缺失或不是数字：参数校验挡下', async () => {
+test('fromToyId：不传就放行；传了就必须是数字', async () => {
+  // App 内偶尔不拼 from_spmid，拿不到来源时不能把人挡在门外
   const missing = await post('/api/bridge/authorize', {
     cid: clientId,
     toyOpenId: PLAYER_OPENID,
   });
-  assert.equal(missing.status, 400);
-  assert.equal(missing.json.error.code, 'invalid_param');
+  assert.equal(missing.status, 200);
+  assert.ok(missing.json.code);
 
   const notNumber = await post('/api/bridge/authorize', {
     cid: clientId,
@@ -664,6 +692,7 @@ test('fromToyId 缺失或不是数字：参数校验挡下', async () => {
     toyOpenId: PLAYER_OPENID,
   });
   assert.equal(notNumber.status, 400);
+  assert.equal(notNumber.json.error.code, 'invalid_param');
 });
 
 // ─────────────────────────────────────────────────────────────

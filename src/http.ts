@@ -106,6 +106,18 @@ export const refreshToySchema = identitySchema.pick({ toyOpenId: true }).extend(
   slug: slugSchema,
 });
 
+/**
+ * 这一跳的来源 toy_id。
+ *
+ * **可选**：App 内 `toy.navigate` 偶尔不会把 `from_spmid` 拼到地址上（实测有
+ * 玩家遇到），这时拿不到来源。有就校验，没有就跳过（见 routes/bridge.ts 的
+ * checkSource）—— 这道检查是防「顺手抄包体」的加固，不是权限边界。
+ */
+const fromToyIdSchema = z
+  .string()
+  .regex(/^\d+$/, '来源 toy_id 只能是数字')
+  .nullish();
+
 export const bridgeAuthorizeSchema = identitySchema.extend(profileFields).extend({
   cid: z.string().min(1).max(128),
   /**
@@ -113,7 +125,7 @@ export const bridgeAuthorizeSchema = identitySchema.extend(profileFields).extend
    * （App 原生拼的 from_spmid / Web 端 SDK 拼的 spm_id_from）。
    * 必须和 cid 对应的 toy 一致，见 bridge.ts。
    */
-  fromToyId: z.string().regex(/^\d+$/, '来源 toy_id 只能是数字'),
+  fromToyId: fromToyIdSchema,
   /** 用户选的授权时长（小时），必须落在允许的档位里 */
   ttl: z
     .coerce.number()
@@ -127,7 +139,7 @@ export const bridgeAuthorizeSchema = identitySchema.extend(profileFields).extend
 /** 过桥页预填：按 toyOpenId 查这个人已经提交过的昵称/头像 */
 export const bridgeProfileSchema = identitySchema.extend({
   cid: z.string().min(1).max(128),
-  fromToyId: z.string().regex(/^\d+$/, '来源 toy_id 只能是数字'),
+  fromToyId: fromToyIdSchema,
 });
 
 export const introspectSchema = z.object({
