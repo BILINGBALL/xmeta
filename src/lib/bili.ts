@@ -221,6 +221,15 @@ export async function fetchToySource(slug: string): Promise<ToySource> {
     try {
       html = await fetchText(contentUrl, CONTENT_HOST_SUFFIX);
     } catch (err) {
+      // 带水印素材的 toy，B站 的 shell 直接是「登录提示页」，内容地址也不让匿名抓。
+      // 这种不是我们能修的问题，别让作者去猜「页面结构变了」。
+      if (isLoginGate(shellHtml)) {
+        throw Errors.upstreamFetchFailed(
+          '这个 toy 被 B站 的登录提示页挡住了（带水印素材的 toy 会这样），' +
+            '匿名抓不到源码，暂时没法认领 —— 可以试着把水印素材换掉后再来',
+          { shellUrl, triedUrl: contentUrl, cause: err instanceof Error ? err.message : String(err) },
+        );
+      }
       throw Errors.upstreamFetchFailed(
         '没能从 shell 页面里解出 iframe 地址，B站 页面结构可能变了',
         {
